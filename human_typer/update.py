@@ -52,7 +52,13 @@ def brew_upgrade():
         (p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if os.path.exists(p)), None)
     if not brew:
         return False, "Homebrew wasn't found."
-    r = subprocess.run([brew, "upgrade", "human-typer"], capture_output=True, text=True, timeout=900)
+    # HOMEBREW_NO_ASK skips the [y/n] question nobody can answer here (older brews ignore it);
+    # `brew update` first, since brew only refreshes its formula list once a day on its own.
+    env = {**os.environ, "HOMEBREW_NO_ASK": "1"}
+    run = lambda *a: subprocess.run([brew, *a], capture_output=True, text=True, timeout=900,
+                                    stdin=subprocess.DEVNULL, env=env)
+    run("update", "--quiet")   # a failure here (offline, untrusted tap) shouldn't stop the upgrade
+    r = run("upgrade", "human-typer")
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
