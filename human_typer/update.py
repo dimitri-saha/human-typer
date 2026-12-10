@@ -59,7 +59,9 @@ def brew_upgrade():
                                     stdin=subprocess.DEVNULL, env=env)
     run("update", "--quiet")   # a failure here (offline, untrusted tap) shouldn't stop the upgrade
     r = run("upgrade", "human-typer")
-    return r.returncode == 0, (r.stdout + r.stderr).strip()
+    out = (r.stdout + r.stderr).strip()
+    # brew exits 0 with "already installed" when it found nothing newer: that's not an update.
+    return r.returncode == 0 and "already installed" not in out, out
 
 
 def check(force=False, on_newer=None):
