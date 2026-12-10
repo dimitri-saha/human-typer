@@ -7,7 +7,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "1.2.4"
+VERSION = "1.2.5"
 REPO = "dimitri-saha/human-typer"
 STAMP = os.path.expanduser("~/Library/Application Support/Human Typer/last-update-check")
 
