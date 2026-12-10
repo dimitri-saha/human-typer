@@ -49,7 +49,8 @@ mcp = MCPServer(
         "shortcuts; bold, italic, underline, strike and lists also work in Google Slides, headings "
         "and sizes only in Google Docs. Pass formatting=false to type marks literally. It types where "
         "the page's cursor is: use look_at_tab to see the page and click_in_tab to put the cursor in "
-        "place (in Slides, double-click a text box). Typing runs in the background and can take "
+        "place (in Slides, double-click a text box); press_keys moves it with arrow keys "
+        "('down', 'cmd+right', 'shift+left' to select…). Typing runs in the background and can take "
         "minutes: wait_for_typing waits until it's done, typing_status reports progress "
         "(include_text=true shows exactly what was typed). change_speed changes speed mid-job; "
         "pause_typing / resume_typing / stop_typing control it, and continue_typing finishes a "
@@ -552,6 +553,41 @@ def click_in_tab(x: float, y: float, tab_id: str | None = None, clicks: int = 1)
     except Exception as e:
         raise ToolError(f"Couldn't click in the tab ({e}).") from e
     return f"Clicked {clicks}x at ({x:g}, {y:g}) in {_label(tab)}."
+
+
+@mcp.tool()
+def press_keys(keys: list[str], tab_id: str | None = None) -> str:
+    """Presses keys one after another in a typing-browser tab, e.g. to move the cursor.
+
+    Each key is an arrow ('left', 'right', 'up', 'down'), optionally with modifiers:
+    'shift+left' selects a character, 'alt+left' moves a word, 'cmd+left' / 'cmd+right'
+    jump to the start / end of the line, 'cmd+up' / 'cmd+down' to the start / end of
+    the document. Other shortcuts work too ('cmd+z', 'cmd+a'). Repeat a key to press it
+    again: ['down', 'down', 'cmd+right']. Then call look_at_tab to check the cursor.
+    tab_id defaults like type_text.
+    """
+    if _busy():
+        raise ToolError("Typing is running. Wait for it (or stop it) before pressing keys.")
+    for spec in keys:
+        mods, key = sinks.split_combo(spec.lower())
+        if key not in sinks.ARROWS and key not in sinks.KEYMAP or \
+                any(m not in sinks.MAC_MODIFIER_KEYS for m in mods):
+            raise ToolError(f"Unknown key {spec!r}. Use an arrow ('left', 'shift+up'…) "
+                            "or a shortcut like 'cmd+z'.")
+    tab = _find_tab(tab_id)
+    if _job:
+        _job.cursor_moved = True
+    try:
+        sink = sinks.ChromeSink(tab["webSocketDebuggerUrl"])
+        try:
+            for spec in keys:
+                sink.combo(spec.lower())
+                time.sleep(random.uniform(0.08, 0.2))
+        finally:
+            sink.close()
+    except Exception as e:
+        raise ToolError(f"Couldn't press keys in the tab ({e}).") from e
+    return f"Pressed {', '.join(keys)} in {_label(tab)}."
 
 
 @mcp.tool()

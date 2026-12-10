@@ -138,6 +138,7 @@ The connector is an [MCP](https://modelcontextprotocol.io) server in
 | `continue_typing` | Finishes a stopped text with new settings. It deletes any half-fixed typo first. |
 | `look_at_tab` | Takes a screenshot of the page, so the AI can check for typos and see where the text went. |
 | `click_in_tab` | Clicks on the page, for example double-clicking a Google Slides text box to type in it. |
+| `press_keys` | Presses arrow keys (and shortcuts like ⌘Z) in the tab, to move the cursor or select text: `down`, `cmd+right`, `shift+left`. |
 
 Formatting marks work in Google Docs. Bold, italic, underline, strikethrough and lists also work in Google Slides. Headings and `{size:N}` only work in Docs.
 | `formatting_guide` | Tells the AI every formatting mark, what works in Docs vs Slides, and what isn't supported. |

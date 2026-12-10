@@ -32,6 +32,28 @@ KEYMAP = {
 WIN_VK = {"=": 187, "-": 189, "]": 221, "[": 219, "'": 222, ";": 186, "\\": 220,
           ",": 188, "/": 191, ".": 190, "`": 192, " ": 32}
 
+# arrow name -> (DOM key and code, Windows VK, macOS keycode)
+ARROWS = {"left": ("ArrowLeft", 37, 123), "right": ("ArrowRight", 39, 124),
+          "up": ("ArrowUp", 38, 126), "down": ("ArrowDown", 40, 125)}
+# Mac Chrome only moves the caret in plain text fields when told the editing command.
+_ARROW_CMD = {"left": "Left", "right": "Right", "up": "Up", "down": "Down"}
+_JUMP_CMD = {"left": "moveToLeftEndOfLine", "right": "moveToRightEndOfLine",
+             "up": "moveToBeginningOfDocument", "down": "moveToEndOfDocument"}
+
+
+def arrow_command(mods, key):
+    """The macOS editing command for an arrow combo ("shift+left" -> moveLeftAndModifySelection)."""
+    sel = "AndModifySelection" if "shift" in mods else ""
+    rest = set(mods) - {"shift"}
+    if not rest:
+        return f"move{_ARROW_CMD[key]}{sel}"
+    if rest == {"alt"} and key in ("left", "right"):
+        return f"moveWord{_ARROW_CMD[key]}{sel}"
+    if rest == {"cmd"}:
+        return _JUMP_CMD[key] + sel
+    return None
+
+
 MAC_RETURN, MAC_TAB, MAC_DELETE, MAC_SHIFT, MAC_ESC = 36, 48, 51, 56, 53
 MAC_MODIFIER_KEYS = {"cmd": 55, "shift": 56, "alt": 58, "ctrl": 59}
 
@@ -223,7 +245,7 @@ class ChromeSink:
                     raise RuntimeError(msg["error"].get("message", str(msg["error"])))
                 return msg.get("result")
 
-    def _key_event(self, type_, key, code, vk, native, text=None, modifiers=0):
+    def _key_event(self, type_, key, code, vk, native, text=None, modifiers=0, commands=None):
         # On a Mac, Chrome turns nativeVirtualKeyCode into a real key event once its
         # window is in front, so it must be the Mac key code, not the Windows one
         # (Windows codes land on volume keys, F18-F20, Esc and so on).
@@ -231,6 +253,8 @@ class ChromeSink:
                       nativeVirtualKeyCode=native, modifiers=modifiers)
         if text is not None:
             params.update(text=text, unmodifiedText=text)
+        if commands:
+            params["commands"] = commands
         self.call("Input.dispatchKeyEvent", **params)
 
     def _tap(self, key, code, vk, native, text=None, shift=False):
@@ -274,10 +298,16 @@ class ChromeSink:
             bits |= bit
             self._key_event("rawKeyDown", k, code, vk, MAC_MODIFIER_KEYS[m], modifiers=bits)
             time.sleep(random.uniform(0.03, 0.07))
-        native, code = KEYMAP[key]
-        vk = WIN_VK.get(key, ord(key.upper()))
-        shown = SHIFTED_OF.get(key, key.upper()) if "shift" in mods else key
-        self._key_event("rawKeyDown", shown, code, vk, native, modifiers=bits)
+        cmd = None
+        if key in ARROWS:
+            shown, vk, native = ARROWS[key]
+            code, cmd = shown, arrow_command(mods, key)
+        else:
+            native, code = KEYMAP[key]
+            vk = WIN_VK.get(key, ord(key.upper()))
+            shown = SHIFTED_OF.get(key, key.upper()) if "shift" in mods else key
+        self._key_event("rawKeyDown", shown, code, vk, native, modifiers=bits,
+                        commands=[cmd] if cmd else None)
         time.sleep(_dwell())
         self._key_event("keyUp", shown, code, vk, native, modifiers=bits)
         for m in reversed(mods):

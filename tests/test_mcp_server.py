@@ -174,6 +174,18 @@ class ConnectorTest(unittest.TestCase):
             mcp_server.stop_typing()
         with self.assertRaises(ToolError):
             mcp_server.change_speed(100)
+        with self.assertRaises(ToolError):
+            mcp_server.press_keys(["left", "pgdown"])
+        with self.assertRaises(ToolError):
+            mcp_server.press_keys(["hyper+left"])
+
+    def test_arrow_commands(self):
+        self.assertEqual(sinks.arrow_command([], "left"), "moveLeft")
+        self.assertEqual(sinks.arrow_command(["shift"], "up"), "moveUpAndModifySelection")
+        self.assertEqual(sinks.arrow_command(["alt", "shift"], "right"),
+                         "moveWordRightAndModifySelection")
+        self.assertEqual(sinks.arrow_command(["cmd"], "down"), "moveToEndOfDocument")
+        self.assertIsNone(sinks.arrow_command(["ctrl"], "left"))
 
 
 class UpdateTest(unittest.TestCase):

@@ -47,6 +47,10 @@ What you need to know to keep working on Human Typer. The README covers using it
   shortcuts that were pressed, so formatting carries on. For example, if typing
   stopped inside bold text, it doesn't press ⌘B again.
   `test_continuation_from_every_stop_point` stops at every keystroke and checks this.
+- `press_keys` sends arrows through `ChromeSink.combo`. On a Mac, Chrome only moves
+  the caret in plain text fields if the key event carries the editing command
+  (`moveLeft`, `moveWordLeftAndModifySelection`…), so `sinks.arrow_command` adds it.
+  Google Docs reads the key itself and doesn't need it.
 - When a job ends, a thread posts a macOS notification. Tests replace `_notify` with a no-op.
 
 ## Testing
@@ -56,7 +60,7 @@ python3 -m unittest discover -s tests
 ```
 
 The connector tests use a fake Chrome tab, so they don't need a browser.
-`look_at_tab` and `click_in_tab` need a real typing browser. To check them,
+`look_at_tab`, `click_in_tab` and `press_keys` need a real typing browser. To check them,
 run `open_typing_browser`, open a page, and call them. Don't click in a real
 document.
 
