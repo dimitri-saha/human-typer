@@ -117,10 +117,12 @@ class QuartzSink:
         pass
 
 
-def accessibility_trusted():
+def accessibility_trusted(prompt=False):
+    """prompt=True makes macOS add this process (the real Python binary) to the
+    Accessibility list and show its own dialog, so nobody has to find the path."""
     try:
-        from ApplicationServices import AXIsProcessTrusted
-        return bool(AXIsProcessTrusted())
+        from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+        return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
     except Exception:
         return False
 

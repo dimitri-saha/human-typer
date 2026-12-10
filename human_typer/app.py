@@ -361,13 +361,14 @@ class App:
                 "Press Start, then click into the window to type in before the countdown ends. Switching "
                 "to another app pauses it; switching back resumes. Esc or moving the mouse to the top-left "
                 "corner stops it." + ("" if trusted else
-                "\n⚠ Keyboard control isn't allowed yet: add the app you launched this from (e.g. Terminal) "
-                "under System Settings › Privacy & Security › Accessibility, then restart Human Typer.")))
+                "\n⚠ Keyboard control isn't allowed yet: press 'Allow keyboard control…', switch on the entry "
+                "macOS adds (it may be called Python), then quit and reopen Human Typer.")))
             self.ax_btn.pack(side="right") if not trusted else self.ax_btn.pack_forget()
         else:
             self.hint.config(text="Types into a preview window here so you can see the behavior.")
 
     def _open_ax_settings(self):
+        sinks.accessibility_trusted(prompt=True)
         subprocess.run(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
 
     def _open_chrome(self):
