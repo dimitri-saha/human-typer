@@ -635,7 +635,8 @@ def main():
     root = tk.Tk()
     set_dock_icon()
     app = App(root)
-    update.check_in_background(lambda tag: app.events.put(("update", tag)))
+    # The app checks on every launch; the connector (notification only) stays at once a day.
+    update.check_in_background(lambda tag: app.events.put(("update", tag)), force=True)
     root.mainloop()
 
 

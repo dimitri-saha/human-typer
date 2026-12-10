@@ -110,8 +110,8 @@ To run without installing: `python3 -m pip install -r requirements.txt`, then
 
 ### Updates
 
-Once a day, the app and the connector check GitHub for a new release. When
-there is one, a Mac notification tells you how to update. After updating, quit
+The app checks GitHub for a new release every time it opens, and the connector
+once a day. When there is one, a Mac notification tells you how to update. After updating, quit
 Claude Desktop (⌘Q) and open it again.
 
 For **Focused window** mode, allow Human Typer (or Python) under

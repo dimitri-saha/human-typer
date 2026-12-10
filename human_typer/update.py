@@ -77,5 +77,5 @@ def check(force=False, on_newer=None):
         pass   # offline, rate-limited, no releases yet: try again tomorrow
 
 
-def check_in_background(on_newer=None):
-    threading.Thread(target=check, kwargs={"on_newer": on_newer}, daemon=True).start()
+def check_in_background(on_newer=None, force=False):
+    threading.Thread(target=check, kwargs={"on_newer": on_newer, "force": force}, daemon=True).start()
