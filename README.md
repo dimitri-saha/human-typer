@@ -54,10 +54,17 @@ keyboard shortcuts while it types, pressing a shortcut and then typing like a pe
 | `# Heading` … `###### Heading` | Heading 1–6 | ⌘⌥1 … ⌘⌥6 |
 | `- item` | Bulleted list | ⌘⇧8 |
 | `1. item` | Numbered list | ⌘⇧7 |
+| `{left}` `{right}` `{up}` `{down}` | Moves the cursor | the arrow key |
 
 - The toolbar above the text box (B, I, U, S, Size, Paragraph) adds marks around the selection.
 - **Paste formatted** turns rich text copied from Google Docs, Word or a web page into marks.
 - A lone `*` between spaces (as in `5 * 3`) and a mark with no partner on the line are typed as-is. A backslash types a mark literally: `\*`, `\_`, `\~`, `\{`, `\#`.
+- Arrow marks press arrow keys at that point, to move the cursor and type somewhere else:
+  `{left:3}` presses ← three times, and modifiers work too: `{alt+left}` (back a word),
+  `{cmd+right}` (end of line), `{cmd+down}` (end of document), `{shift+left}` (select).
+  For example `Hello world{left:5}big ` types "Hello big world". They work in every mode,
+  including the background Chrome tab. The app keeps tracking formatting as if the cursor
+  never moved, so after a move, put any formatting marks where the style is plain.
 - Uncheck **Apply formatting** to type the text exactly as written.
 - Typos and their fixes never cross a formatting change, so nothing is retyped in the wrong style.
 - Font sizes snap to Docs' size steps (8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72, 96).

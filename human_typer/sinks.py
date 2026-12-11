@@ -126,10 +126,14 @@ class QuartzSink:
             flags |= flag_of[m]
             self._post(MAC_MODIFIER_KEYS[m], True, flags)
             time.sleep(random.uniform(0.03, 0.07))
-        keycode = KEYMAP[key][0]
-        self._post(keycode, True, flags)
+        if key in ARROWS:
+            # A real keyboard marks arrow keys as fn + numeric pad keys.
+            keycode, key_flags = ARROWS[key][2], Q.kCGEventFlagMaskSecondaryFn | Q.kCGEventFlagMaskNumericPad
+        else:
+            keycode, key_flags = KEYMAP[key][0], 0
+        self._post(keycode, True, flags | key_flags)
         time.sleep(_dwell())
-        self._post(keycode, False, flags)
+        self._post(keycode, False, flags | key_flags)
         for m in reversed(mods):
             time.sleep(random.uniform(0.01, 0.04))
             flags &= ~flag_of[m]
@@ -249,8 +253,9 @@ class ChromeSink:
         # On a Mac, Chrome turns nativeVirtualKeyCode into a real key event once its
         # window is in front, so it must be the Mac key code, not the Windows one
         # (Windows codes land on volume keys, F18-F20, Esc and so on).
-        params = dict(type=type_, key=key, code=code, windowsVirtualKeyCode=vk,
-                      nativeVirtualKeyCode=native, modifiers=modifiers)
+        params = dict(type=type_, key=key, code=code, windowsVirtualKeyCode=vk, modifiers=modifiers)
+        if native is not None:
+            params["nativeVirtualKeyCode"] = native
         if text is not None:
             params.update(text=text, unmodifiedText=text)
         if commands:
@@ -296,7 +301,9 @@ class ChromeSink:
         for m in mods:
             bit, k, code, vk = self.CDP_MODS[m]
             bits |= bit
-            self._key_event("rawKeyDown", k, code, vk, MAC_MODIFIER_KEYS[m], modifiers=bits)
+            # No Mac keycode here: Chrome turns it into a real modifier press, and a real
+            # ⌘ or ⌥ held over an arrow key opens About This Mac.
+            self._key_event("rawKeyDown", k, code, vk, None, modifiers=bits)
             time.sleep(random.uniform(0.03, 0.07))
         cmd = None
         if key in ARROWS:
@@ -314,7 +321,7 @@ class ChromeSink:
             time.sleep(random.uniform(0.01, 0.04))
             bit, k, code, vk = self.CDP_MODS[m]
             bits &= ~bit
-            self._key_event("keyUp", k, code, vk, MAC_MODIFIER_KEYS[m], modifiers=bits)
+            self._key_event("keyUp", k, code, vk, None, modifiers=bits)
 
     def screenshot(self):
         """(JPEG bytes, width, height) of the visible page, one image pixel per CSS pixel."""

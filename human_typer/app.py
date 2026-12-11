@@ -119,7 +119,7 @@ class App:
         self.text.bind("<<Modified>>", self._on_text_change)
         ttk.Label(outer, foreground="#666", text=(
             "Marks: **bold**  *italic*  __underline__  ~~strike~~  {size:18}text{/size}  "
-            "# Heading  - bullet  1. numbered   (\\* types a real *)")).pack(anchor="w", padx=12, pady=(2, 0))
+            "# Heading  - bullet  1. numbered  {left:3} arrow keys   (\\* types a real *)")).pack(anchor="w", padx=12, pady=(2, 0))
 
         # --- how it types
         style = ttk.LabelFrame(outer, text="Typing style")
@@ -598,6 +598,9 @@ class App:
                 elif kind == "back":
                     if "marker" not in t.tag_names("insert-1c"):
                         t.delete("insert-1c")
+                elif ch.split("+")[-1] in PV_MOVES:
+                    mods, key = sinks.split_combo(ch)
+                    t.mark_set("insert", PV_MOVES[key].get(next((m for m in ("cmd", "alt") if m in mods), "")))
                 else:
                     before = (self.pv.heading, self.pv.list)
                     self.pv.apply(ch)
@@ -607,6 +610,15 @@ class App:
                 t.see("insert")
         except queue.Empty:
             pass
+
+
+# Where an arrow (plain, ⌥ or ⌘) moves the preview's cursor; shift just moves too.
+PV_MOVES = {
+    "left": {"": "insert-1c", "alt": "insert-1c wordstart", "cmd": "insert linestart"},
+    "right": {"": "insert+1c", "alt": "insert wordend", "cmd": "insert lineend"},
+    "up": {"": "insert-1l", "alt": "insert-1l", "cmd": "1.0"},
+    "down": {"": "insert+1l", "alt": "insert+1l", "cmd": "end-1c"},
+}
 
 
 def fmt_duration(secs):

@@ -3,14 +3,17 @@
 Marks (Markdown-like):
     **bold**   *italic*   __underline__   ~~strikethrough~~   {size:18}bigger{/size}
     # Heading 1 ... ###### Heading 6     - bullet item     1. numbered item
+    {left} {right} {up} {down}   presses an arrow key there; {left:3} presses it 3 times,
+    {cmd+right} / {shift+alt+left} add modifiers
     A backslash types the next mark literally: \\*  \\_  \\~  \\{  \\#
 
 Formatting is applied the way a person would: press the shortcut, then type.
 The planner keeps typo corrections inside a single formatting run, so text
 never gets retyped with the wrong style.
 """
+import random
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from html.parser import HTMLParser
 
 import engine
@@ -49,6 +52,7 @@ class Doc:
     text: str            # plain text to type
     inline: list         # an Inline per character of text
     paras: list          # a Para per paragraph (text.count("\n") + 1 of them)
+    moves: dict = field(default_factory=dict)   # {text index: arrow combos pressed before it}
 
 
 # ------------------------------------------------------------------ parsing --
@@ -56,6 +60,7 @@ class Doc:
 ESCAPABLE = set("\\*_~{}#-.+`•")
 LINE_RE = re.compile(r"^(?:(#{1,6})\s+|\s*([-*•])\s+|\s*(\d+)[.)]\s+)")
 SIZE_RE = re.compile(r"\{size:\s*(\d+(?:\.\d+)?)\}|\{/size\}")
+KEY_RE = re.compile(r"\{((?:(?:cmd|shift|alt|ctrl)\+)*(?:left|right|up|down))(?::(\d+))?\}")
 TOGGLES = {"**": "bold", "*": "italic", "__": "underline", "~~": "strike"}
 
 
@@ -72,6 +77,11 @@ def _tokenize(line):
         m = SIZE_RE.match(line, i)
         if m:
             out.append(("size", round(float(m.group(1))) if m.group(1) else None))
+            i = m.end()
+            continue
+        m = KEY_RE.match(line, i)
+        if m:
+            out.append(("move", m.group(1), int(m.group(2) or 1)))
             i = m.end()
             continue
         if c in "*_~":
@@ -109,7 +119,7 @@ def _tokenize(line):
 def parse(markup):
     """Markup text -> Doc with plain text and per-character formatting."""
     markup = markup.replace("\r\n", "\n").replace("\r", "\n")
-    text, inline, paras = [], [], []
+    text, inline, paras, moves = [], [], [], {}
     for line in markup.split("\n"):
         para = Para()
         m = LINE_RE.match(line)
@@ -128,6 +138,8 @@ def parse(markup):
                 style = replace(style, **{tok[1]: not getattr(style, tok[1])})
             elif tok[0] == "size":
                 style = replace(style, size=tok[1])
+            elif tok[0] == "move":
+                moves.setdefault(len(text), []).extend([tok[1]] * tok[2])
             else:
                 text.append(tok[1])
                 inline.append(style)
@@ -135,7 +147,7 @@ def parse(markup):
         inline.append(Inline())
     text.pop()
     inline.pop()
-    return Doc("".join(text), inline, paras)
+    return Doc("".join(text), inline, paras, moves)
 
 
 def has_marks(markup):
@@ -189,7 +201,7 @@ class DocsState:
             self.list = "" if self.list == "bullet" else "bullet"
         elif combo == NUMBERS:
             self.list = "" if self.list == "number" else "number"
-        elif combo.startswith("cmd+alt+"):
+        elif combo.startswith("cmd+alt+") and combo[-1].isdigit():
             self.heading = int(combo[-1])
             self.size = HEADING_SIZE[self.heading]
 
@@ -243,6 +255,7 @@ def format_points(doc, start=0, state=None):
         combos = state.combos_for(para, None if ch == "\n" else doc.inline[i])
         for c in combos:
             state.apply(c)
+        combos = doc.moves.get(i, []) + combos
         if combos:
             points[i - start] = combos
         if ch == "\n":
@@ -259,7 +272,11 @@ def plan(markup, settings, seed=None, formatting=True):
     if not formatting:
         return engine.plan_text(markup, settings, seed), markup
     doc = parse(markup)
-    return engine.Planner(settings, seed).plan(doc.text, format_points(doc)), doc.text
+    actions = engine.Planner(settings, seed).plan(doc.text, format_points(doc))
+    # Arrows after the last character have no character to go before.
+    actions += [engine.Action("combo", c, random.uniform(0.15, 0.4), len(doc.text), "fmt")
+                for c in doc.moves.get(len(doc.text), [])]
+    return actions, doc.text
 
 
 def simulate(actions):

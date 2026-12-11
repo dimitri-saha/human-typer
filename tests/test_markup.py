@@ -62,6 +62,17 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(engine.replay(actions), "**hi**")
         self.assertFalse(any(a.kind == "combo" for a in actions))
 
+    def test_arrow_marks(self):
+        doc = M.parse("ab{left:2}**X**{cmd+down}\\{up}")
+        self.assertEqual(doc.text, "abX{up}")
+        self.assertEqual(M.format_points(doc)[2], ["left", "left", M.BOLD])   # move, then style
+        for seed in range(20):   # typos never cross the move, so nothing lands before it by mistake
+            actions, _ = M.plan("hello world{left:5}big ", engine.Settings(typos_per_100_words=40), seed)
+            k = next(i for i, a in enumerate(actions) if a.kind == "combo")
+            self.assertEqual(engine.replay(actions[:k]), "hello world")
+        actions, _ = M.plan("hi{cmd+left}", engine.Settings(typos_per_100_words=0), 1)
+        self.assertEqual((actions[-1].kind, actions[-1].ch), ("combo", "cmd+left"))
+
     def test_shortcuts(self):
         doc = M.parse("# H\nx {size:14}y{/size}z")
         points = M.format_points(doc)

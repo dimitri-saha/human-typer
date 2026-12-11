@@ -51,6 +51,10 @@ What you need to know to keep working on Human Typer. The README covers using it
   the caret in plain text fields if the key event carries the editing command
   (`moveLeft`, `moveWordLeftAndModifySelection`…), so `sinks.arrow_command` adds it.
   Google Docs reads the key itself and doesn't need it.
+- `ChromeSink.combo` sends ⌘/⌥/⌃/⇧ presses without `nativeVirtualKeyCode`. With the Mac
+  code (55 for ⌘), Chrome makes a real modifier press once its window is in front, and a
+  real ⌘ or ⌥ over an arrow opens About This Mac (4 out of 4 tries in Google Docs).
+  The page only needs the modifier flags.
 - When a job ends, a thread posts a macOS notification. Tests replace `_notify` with a no-op.
 
 ## Testing
@@ -66,6 +70,7 @@ document.
 
 ## Known gaps
 
+- Arrow marks (`{left}` etc.) move the cursor, but `DocsState`, `replay` and `continue_typing` assume it never moved, so formatting after a move and resuming across one can be off.
 - Font sizes in Google Slides follow Docs' size steps, so `{size:N}` may land on the wrong size in Slides.
 - `look_at_tab` only works on the selected tab in a window that isn't minimized.
 - `typing_status(include_text=true)` shows only what Human Typer typed, not what was on the page before.

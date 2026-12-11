@@ -78,6 +78,7 @@ the way a person would: press the shortcut, then type. The marks themselves are 
 | # Title ... ###### Title (at line start) | Heading 1-6 | yes | no |
 | - item  or  * item (at line start) | bulleted list | yes | yes |
 | 1. item  or  1) item (at line start) | numbered list | yes | yes |
+| {left} {right} {up} {down}, {left:3}, {cmd+right} | presses that arrow key (moves the cursor) | yes | yes |
 
 Marks can be combined and nested: ***bold italic***, **bold {size:14}bigger{/size}**,
 - **Key point:** explanation, ## Heading with *italic*.
@@ -93,6 +94,11 @@ Marks can be combined and nested: ***bold italic***, **bold {size:14}bigger{/siz
 - A lone * between spaces (5 * 3) and underscores inside words (snake_case) are typed as-is.
   To type any mark character literally, put a backslash before it: \\* \\_ \\~ \\{ \\#
   (e.g. "\\# not a heading", "\\- not a bullet"). Or pass formatting=false to type everything literally.
+- Arrow marks press arrow keys mid-text: {left:3} = 3 times; modifiers {alt+left} (word),
+  {cmd+left}/{cmd+right} (line start/end), {cmd+up}/{cmd+down} (document start/end),
+  {shift+left} (select). Formatting is tracked as if the cursor never moved, and
+  continue_typing can't resume correctly across a move: prefer press_keys between
+  separate type_text calls; arrow marks are mainly for the app.
 - Sizes snap to Docs' size steps: 8 9 10 11 12 14 18 24 30 36 48 60 72 96.
 - Headings: Return after a heading line goes back to Normal text automatically.
 - The cursor must start in plain Normal text (11 pt, no bold/italic/list turned on).
