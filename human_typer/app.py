@@ -411,6 +411,7 @@ class App:
         self.total_actions = len(actions)
         self.text_len = len(plain)
         self.typos_made = 0
+        self.last_pos = 0
         self.started = None
         mode = self.mode.get()
         shift_enter = self.shift_enter.get()
@@ -514,6 +515,7 @@ class App:
                     self.status.config(text=ev[1])
                 elif ev[0] == "progress":
                     _, done, pos, tag = ev
+                    self.last_pos = pos
                     if tag == "typo":
                         self.typos_made += 1
                     self.progress["value"] = 1000 * done / max(1, self.total_actions)
@@ -527,6 +529,9 @@ class App:
                     getattr(self.update_win, ev[0][4:])(*ev[1:])
                 elif ev[0] == "done":
                     self.status.config(text=ev[1] if ev[1] != "Done" else "Done ✓")
+                    if not self.runner.stop_flag.is_set():   # the user pressed Stop: they know
+                        msg = f"{ev[1]} ({self.last_pos} of {self.text_len} characters)"
+                        threading.Thread(target=update.notify, args=(msg,), daemon=True).start()
                     self.runner = None
                     self._set_running(False)
         except queue.Empty:
