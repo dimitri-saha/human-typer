@@ -97,6 +97,7 @@ class App:
         self.runner = None
         self.estimate_job = None
         self.tabs = []
+        self.update_win = None
         root.title("Human Typer")
         root.geometry("820x780")
         root.minsize(680, 640)
@@ -492,25 +493,18 @@ class App:
             self.status.config(text="Cancelled")
 
     def _offer_update(self, tag):
-        v = tag.lstrip("v")
-        msg = f"Version {v} of Human Typer is out (you have {update.VERSION})."
-        if not update.is_brew():
-            messagebox.showinfo("Human Typer update", f"{msg}\n\nTo update: {update.how_to_update()}")
-            return
-        if not messagebox.askyesno("Human Typer update", f"{msg}\n\nUpdate now?"):
-            return
-        self.status.config(text="Updating Human Typer…")
-        threading.Thread(target=lambda: self.events.put(("updated", *update.brew_upgrade())),
-                         daemon=True).start()
+        if not (self.update_win and self.update_win.win.winfo_exists()):
+            self.update_win = UpdateWindow(self, tag)
 
-    def _update_finished(self, ok, output):
-        if ok:
-            self.status.config(text="Updated. Reopen Human Typer to use the new version.")
-            messagebox.showinfo("Human Typer update", "Updated. Quit and reopen Human Typer to use the new version.")
-        else:
-            self.status.config(text="Update failed")
-            messagebox.showerror("Human Typer update",
-                                 f"The update didn't work. Run this in Terminal:\n\nbrew upgrade human-typer\n\n{output[-600:]}")
+    def _relaunch(self):
+        if self.runner and not messagebox.askyesno(
+                "Human Typer update", "Text is still being typed. Stop it and relaunch?",
+                parent=self.update_win.win):
+            return
+        if self.runner:
+            self.runner.stop_flag.set()
+        update.relaunch()
+        self.root.destroy()
 
     def _pump(self):
         try:
@@ -529,8 +523,8 @@ class App:
                                            f"{wpm:.0f} wpm  ·  {fmt_duration(elapsed)}")
                 elif ev[0] == "update":
                     self._offer_update(ev[1])
-                elif ev[0] == "updated":
-                    self._update_finished(*ev[1:])
+                elif ev[0].startswith("upd_") and self.update_win and self.update_win.win.winfo_exists():
+                    getattr(self.update_win, ev[0][4:])(*ev[1:])
                 elif ev[0] == "done":
                     self.status.config(text=ev[1] if ev[1] != "Done" else "Done ✓")
                     self.runner = None
@@ -628,6 +622,97 @@ def fmt_duration(secs):
     if secs < 3600:
         return f"{secs // 60}m {secs % 60:02d}s"
     return f"{secs // 3600}h {secs % 3600 // 60:02d}m"
+
+
+class UpdateWindow:
+    """What's new in the release, then the update's live progress, then Quit and Relaunch."""
+
+    def __init__(self, app, tag):
+        self.app, self.tag = app, tag
+        self.win = w = tk.Toplevel(app.root)
+        w.title("Human Typer update")
+        w.resizable(False, False)
+        w.transient(app.root)
+        f = ttk.Frame(w, padding=18)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text=f"Human Typer {tag.lstrip('v')} is out",
+                  font=("Helvetica", 16, "bold")).pack(anchor="w")
+        ttk.Label(f, text=f"You have {update.VERSION}.", foreground="#666").pack(anchor="w", pady=(2, 10))
+        ttk.Label(f, text="What's new", font=("Helvetica", 13, "bold")).pack(anchor="w")
+        self.notes = scrolledtext.ScrolledText(f, width=60, height=9, wrap="word", font=("Helvetica", 13),
+                                               relief="flat", padx=8, pady=6, background="#f4f4f4")
+        self.notes.pack(fill="both", pady=(4, 12))
+        self.notes_text = "Loading…"
+        self._set_notes(self.notes_text)
+
+        self.progress = ttk.Progressbar(f, maximum=1000)
+        self.status = ttk.Label(f, foreground="#444")
+        if not update.is_brew():
+            ttk.Label(f, text=f"To update: {update.how_to_update()}").pack(anchor="w")
+        btns = ttk.Frame(f)
+        btns.pack(fill="x", pady=(12, 0))
+        self.main_btn = ttk.Button(btns, text="Update Now", command=self.start, default="active")
+        self.later_btn = ttk.Button(btns, text="Later", command=w.destroy)
+        if update.is_brew():
+            self.main_btn.pack(side="right")
+        self.later_btn.pack(side="right", padx=(0, 8))
+        threading.Thread(target=self._load_notes, daemon=True).start()
+
+    def _load_notes(self):
+        try:
+            lines = update.changelog(self.tag)
+            text = "\n".join(f"•  {line}" for line in lines) or "Small fixes."
+        except Exception:
+            text = "Couldn't load the list of changes."
+        self.app.events.put(("upd_show_notes", text))
+
+    def show_notes(self, text):
+        self.notes_text = text
+        self._set_notes(text)
+
+    def _set_notes(self, text):
+        self.notes.config(state="normal")
+        self.notes.delete("1.0", "end")
+        self.notes.insert("1.0", text)
+        self.notes.config(state="disabled")
+
+    def start(self):
+        self.progress.pack(fill="x", before=self.main_btn.master)
+        self.status.pack(anchor="w", pady=(6, 0), before=self.main_btn.master)
+        self.status.config(foreground="#444")
+        self._set_notes(self.notes_text)   # in case a failed try put brew's output there
+        self.main_btn.config(text="Updating…", state="disabled")
+        self.later_btn.config(state="disabled")
+        self.win.protocol("WM_DELETE_WINDOW", lambda: None)   # don't lose the window mid-update
+        events = self.app.events
+        threading.Thread(target=lambda: events.put(("upd_finished", *update.brew_upgrade(
+            lambda fraction, text: events.put(("upd_step", fraction, text))))), daemon=True).start()
+
+    def step(self, fraction, text):
+        if fraction is None:
+            if str(self.progress["mode"]) != "indeterminate":
+                self.progress.config(mode="indeterminate")
+                self.progress.start(12)
+        else:
+            if str(self.progress["mode"]) != "determinate":
+                self.progress.stop()
+                self.progress.config(mode="determinate")
+            self.progress["value"] = 1000 * fraction
+        self.status.config(text=text)
+
+    def finished(self, ok, output):
+        self.win.protocol("WM_DELETE_WINDOW", self.win.destroy)
+        self.later_btn.config(state="normal")
+        if ok:
+            self.step(1.0, f"Updated to {self.tag.lstrip('v')}. Relaunch to start using it.")
+            self.main_btn.config(text="Quit and Relaunch", state="normal", command=self.app._relaunch)
+            self.app.status.config(text="Updated. Relaunch to use the new version.")
+        else:
+            self.progress.stop()
+            self.status.config(text="The update didn't work. In Terminal, run: brew upgrade human-typer",
+                               foreground="#b00020")
+            self.main_btn.config(text="Try Again", state="normal", command=self.start)
+            self._set_notes(output[-1500:] or "brew printed nothing.")
 
 
 def set_dock_icon():

@@ -28,8 +28,13 @@ What you need to know to keep working on Human Typer. The README covers using it
 - Claude Desktop runs the installed copy, not this folder. To try a change
   locally, run `./install.sh` and restart Claude Desktop (⌘Q).
 - **To release:** commit your changes, then run `./release.sh 1.2.0`. It runs
-  the tests, sets `VERSION`, tags and pushes, updates the tap's URL and sha256,
-  and publishes the GitHub release last. Publishing the release is what makes
+  the tests, sets `VERSION`, tags and pushes, attaches the source tarball to a
+  draft release, points the tap's URL and sha256 at that file, and publishes the
+  release last. The file is attached (rather than using GitHub's /archive/ link)
+  because its download has a size, so the app's update window can show a percent:
+  the app downloads it into brew's cache itself, then runs `brew upgrade --verbose`
+  and maps its output lines to progress steps (`BREW_STEPS` in update.py). The
+  "What's new" list is the commit subjects between the two tags. Publishing the release is what makes
   users' apps show the update notification, so a version that hasn't been
   released isn't announced. Release when a batch of commits is worth updating
   for, not after every commit.

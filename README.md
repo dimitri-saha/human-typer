@@ -74,6 +74,37 @@ keyboard shortcuts while it types, pressing a shortcut and then typing like a pe
   italic, underline, strikethrough and lists, but not for headings, and its size steps
   are different. In other apps, ⌘B/⌘I/⌘U usually still work.
 
+### Converting existing text with an AI
+
+To turn text you already have into these marks, paste this prompt into Claude or ChatGPT,
+put your text at the bottom, and paste the result into the app. For Google Slides, add
+"Don't use sizes or headings."
+
+```text
+Convert the text below into Human Typer's formatting syntax. Keep every word exactly as written: change only the formatting, never the wording, spelling or order.
+
+Use only these marks:
+- **bold**, *italic*, __underline__, ~~strikethrough~~ (they can nest, e.g. ***bold italic***)
+- {size:N}text{/size} for font size. N must be one of: 8 9 10 11 12 14 18 24 30 36 48 60 72 96
+- # to ###### at the start of a line for Heading 1–6
+- "- " at the start of a line for a bullet item
+- "1. " at the start of a line for a numbered item (use "1. " on every item; Docs numbers them)
+
+Rules:
+- One line = one paragraph. A list is consecutive list lines; a line without a marker ends it.
+- Every inline mark must open and close on the same line.
+- Flatten nested lists to one level (indentation isn't supported).
+- Leave out anything unsupported: links become their plain text, and tables, images, colors, highlights, fonts, alignment, block quotes, code formatting, checklists and horizontal rules all become plain text.
+- If the text contains a literal *, _, ~, { or #, or a line starts with "- " or "1. " that shouldn't become a list, put a backslash before it (\*, \_, \~, \{, \#, \-).
+- Don't add arrow-key marks like {left}.
+- Output only the converted text, with no code block, quotes or comments.
+
+Text:
+<<<
+PASTE YOUR TEXT HERE
+>>>
+```
+
 ## Install
 
 Requires macOS 12+.
@@ -118,8 +149,10 @@ To run without installing: `python3 -m pip install -r requirements.txt`, then
 ### Updates
 
 The app checks GitHub for a new release every time it opens, and the connector
-once a day. When there is one, a Mac notification tells you how to update. After updating, quit
-Claude Desktop (⌘Q) and open it again.
+once a day. When there is one, the app shows what's new and an **Update Now** button
+(Homebrew installs), with a progress bar while it downloads and installs, then
+**Quit and Relaunch**. The connector sends a Mac notification instead. After updating, quit
+Claude Desktop (⌘Q) and open it again so it picks up the new connector.
 
 For **Focused window** mode, allow Human Typer (or Python) under
 System Settings › Privacy & Security › Accessibility, then reopen the app.
