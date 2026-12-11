@@ -12,7 +12,7 @@ What you need to know to keep working on Human Typer. The README covers using it
 | `human_typer/app.py` | The Tk app, and `Runner`, the thread that plays actions into a sink. `Runner.scale` multiplies every delay, so speed can change live. |
 | `human_typer/mcp_server.py` | The Claude/ChatGPT connector (an MCP server). `Job` follows one typing run. |
 | `install.sh` | The one-step install: a venv in `~/Library/Application Support/Human Typer/venv`, the app in `/Applications`, and the Claude Desktop config. |
-| `human_typer/update.py` | `VERSION`, and the once-a-day check against GitHub's latest release that sends the "update available" notification. The app and the connector both call it at startup. |
+| `human_typer/update.py` | `VERSION`, and the once-a-day check against GitHub's latest release that sends the "update available" notification, and `notify()`, which sends notifications through `tools/notify.swift` (built into the .app by build_app.sh) so they show as Human Typer. osascript's notifications show as Script Editor, and the newer UserNotifications API refuses apps that aren't developer-signed, hence the deprecated NSUserNotification. The app and the connector both call it at startup. |
 | `build_app.sh` | Builds `dist/Human Typer.app`, which is a zsh launcher plus the `.py` files. It doesn't bundle Python. With `HT_CODE`/`HT_PYTHON` set, the launcher runs code at those paths instead (Homebrew uses this). |
 | `release.sh` | Publishes a version (see below). |
 

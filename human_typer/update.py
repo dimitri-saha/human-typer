@@ -17,8 +17,20 @@ REPO = "dimitri-saha/human-typer"
 STAMP = os.path.expanduser("~/Library/Application Support/Human Typer/last-update-check")
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+# tools/notify.swift, built into Human Typer.app. Where to look, by how this copy is installed.
+NOTIFIERS = [os.path.join(HERE, "..", "MacOS", "notify"),                          # inside the .app
+             os.path.join(HERE, "..", "..", "Human Typer.app/Contents/MacOS/notify"),  # Homebrew
+             os.path.join(HERE, "..", "dist/Human Typer.app/Contents/MacOS/notify"),   # a checkout
+             "/Applications/Human Typer.app/Contents/MacOS/notify",
+             os.path.expanduser("~/Applications/Human Typer.app/Contents/MacOS/notify")]
+
+
 def notify(message, title="Human Typer"):
-    """A macOS notification."""
+    """A macOS notification, shown as coming from Human Typer when its helper is built."""
+    helper = next((p for p in NOTIFIERS if os.access(p, os.X_OK)), None)
+    if helper and subprocess.run([helper, message, title], capture_output=True, timeout=10).returncode == 0:
+        return
     script = (f"display notification {json.dumps(message, ensure_ascii=False)} "
               f"with title {json.dumps(title, ensure_ascii=False)}")
     subprocess.run(["osascript", "-e", script], capture_output=True, timeout=10)

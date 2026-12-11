@@ -51,6 +51,13 @@ exit 1
 EOF
 chmod +x "$APP/Contents/MacOS/HumanTyper"
 
+# Notifications sent through it show as Human Typer. Without it they fall back to osascript,
+# which shows them as Script Editor.
+if command -v swiftc >/dev/null; then
+  swiftc -O -suppress-warnings -module-cache-path "$(mktemp -d)" tools/notify.swift \
+    -o "$APP/Contents/MacOS/notify" || echo "Skipped the notification helper (swiftc failed)"
+fi
+
 # Homebrew: run the code and Python at fixed paths that survive `brew upgrade`.
 if [[ -n "${HT_CODE:-}" ]]; then
   printf '#!/bin/zsh\nexec "%s" "%s/app.py"\n' "$HT_PYTHON" "$HT_CODE" > "$APP/Contents/MacOS/HumanTyper"
