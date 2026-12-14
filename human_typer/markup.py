@@ -5,6 +5,7 @@ Marks (Markdown-like):
     # Heading 1 ... ###### Heading 6     - bullet item     1. numbered item
     {left} {right} {up} {down}   presses an arrow key there; {left:3} presses it 3 times,
     {cmd+right} / {shift+alt+left} add modifiers
+    {pause:5}   stops typing for 5 seconds there
     A backslash types the next mark literally: \\*  \\_  \\~  \\{  \\#
 
 Formatting is applied the way a person would: press the shortcut, then type.
@@ -60,6 +61,7 @@ class Doc:
 ESCAPABLE = set("\\*_~{}#-.+`•")
 LINE_RE = re.compile(r"^(?:(#{1,6})\s+|\s*([-*•])\s+|\s*(\d+)[.)]\s+)")
 SIZE_RE = re.compile(r"\{size:\s*(\d+(?:\.\d+)?)\}|\{/size\}")
+PAUSE_RE = re.compile(r"\{pause:\s*(\d+(?:\.\d+)?)\s*s?\}")
 KEY_RE = re.compile(r"\{((?:(?:cmd|shift|alt|ctrl)\+)*(?:left|right|up|down))(?::(\d+))?\}")
 TOGGLES = {"**": "bold", "*": "italic", "__": "underline", "~~": "strike"}
 
@@ -77,6 +79,11 @@ def _tokenize(line):
         m = SIZE_RE.match(line, i)
         if m:
             out.append(("size", round(float(m.group(1))) if m.group(1) else None))
+            i = m.end()
+            continue
+        m = PAUSE_RE.match(line, i)
+        if m:
+            out.append(("move", f"wait:{m.group(1)}", 1))   # rides with moves; plan() turns it into a delay
             i = m.end()
             continue
         m = KEY_RE.match(line, i)
@@ -276,7 +283,24 @@ def plan(markup, settings, seed=None, formatting=True):
     # Arrows after the last character have no character to go before.
     actions += [engine.Action("combo", c, random.uniform(0.15, 0.4), len(doc.text), "fmt")
                 for c in doc.moves.get(len(doc.text), [])]
-    return actions, doc.text
+    return _waits_to_delays(actions), doc.text
+
+
+def _waits_to_delays(actions):
+    """Folds {pause:N} pseudo-shortcuts into the delay of the next real action.
+
+    shortcut: the pause is part of the planned delay, so change_speed mid-job scales it too.
+    """
+    out, carry = [], 0.0
+    for a in actions:
+        if a.kind == "combo" and a.ch.startswith("wait:"):
+            carry += a.delay + float(a.ch[5:])
+            continue
+        if carry:
+            a = replace(a, delay=a.delay + carry, tag=a.tag or "think")
+            carry = 0.0
+        out.append(a)
+    return out
 
 
 def simulate(actions):

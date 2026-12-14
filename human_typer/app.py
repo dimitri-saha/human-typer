@@ -27,7 +27,13 @@ class Runner(threading.Thread):
         self.guard = guard
         self.stop_flag = threading.Event()
         self.paused = threading.Event()
+        self.resume_at = None   # monotonic time a timed pause ends; None = until resumed
         self.scale = 1.0   # multiplies every planned delay; changed live to change speed
+
+    def pause(self, seconds=None):
+        """Pauses; with `seconds`, resumes on its own after that long."""
+        self.resume_at = time.monotonic() + seconds if seconds else None
+        self.paused.set()
 
     def _wait(self, seconds):
         """Sleeps for `seconds` of un-paused time. False means stop."""
@@ -50,6 +56,10 @@ class Runner(threading.Thread):
                 held = False
                 self.events.put(("status", "Typing…"))
                 remaining = max(remaining, 0.8)   # settle back in before resuming
+            if self.paused.is_set() and self.resume_at and time.monotonic() >= self.resume_at:
+                self.resume_at = None
+                self.paused.clear()
+                self.events.put(("status", "Typing…"))
             step = min(0.02, remaining)
             time.sleep(step)
             if not self.paused.is_set():
@@ -120,7 +130,7 @@ class App:
         self.text.bind("<<Modified>>", self._on_text_change)
         ttk.Label(outer, foreground="#666", text=(
             "Marks: **bold**  *italic*  __underline__  ~~strike~~  {size:18}text{/size}  "
-            "# Heading  - bullet  1. numbered  {left:3} arrow keys   (\\* types a real *)")).pack(anchor="w", padx=12, pady=(2, 0))
+            "# Heading  - bullet  1. numbered  {left:3} arrow keys  {pause:5} wait 5 s   (\\* types a real *)")).pack(anchor="w", padx=12, pady=(2, 0))
 
         # --- how it types
         style = ttk.LabelFrame(outer, text="Typing style")
@@ -193,7 +203,11 @@ class App:
         self.start_btn = ttk.Button(ctl, text="▶ Start", command=self._start)
         self.start_btn.pack(side="left")
         self.pause_btn = ttk.Button(ctl, text="Pause", command=self._toggle_pause, state="disabled")
-        self.pause_btn.pack(side="left", padx=6)
+        self.pause_btn.pack(side="left", padx=(6, 2))
+        ttk.Label(ctl, text="for").pack(side="left")
+        self.pause_secs = tk.IntVar(value=0)
+        ttk.Spinbox(ctl, from_=0, to=3600, textvariable=self.pause_secs, width=5).pack(side="left", padx=2)
+        ttk.Label(ctl, text="s (0 = until resumed)", foreground="#666").pack(side="left", padx=(0, 6))
         self.stop_btn = ttk.Button(ctl, text="Stop", command=self._stop, state="disabled")
         self.stop_btn.pack(side="left")
         self.estimate = ttk.Label(ctl, foreground="#666")
@@ -481,9 +495,13 @@ class App:
             self.pause_btn.config(text="Pause")
             self.status.config(text="Typing…")
         else:
-            self.runner.paused.set()
+            try:
+                secs = max(0, int(self.pause_secs.get()))
+            except (tk.TclError, ValueError):
+                secs = 0
+            self.runner.pause(secs)
             self.pause_btn.config(text="Resume")
-            self.status.config(text="Paused")
+            self.status.config(text=f"Paused for {fmt_duration(secs)}" if secs else "Paused")
 
     def _stop(self):
         self._counting = False
@@ -513,6 +531,8 @@ class App:
                 ev = self.events.get_nowait()
                 if ev[0] == "status":
                     self.status.config(text=ev[1])
+                    if self.runner and not self.runner.paused.is_set():
+                        self.pause_btn.config(text="Pause")   # a timed pause ended
                 elif ev[0] == "progress":
                     _, done, pos, tag = ev
                     self.last_pos = pos

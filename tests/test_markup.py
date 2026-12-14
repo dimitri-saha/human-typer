@@ -122,3 +122,14 @@ class HtmlTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PauseMarkTest(unittest.TestCase):
+    def test_pause_mark_adds_delay_and_types_nothing(self):
+        s = engine.Settings(typos_per_100_words=0, thinking=0)
+        actions, text = M.plan("Hi{pause:5}there", s, seed=1)
+        self.assertEqual(text, "Hithere")
+        self.assertEqual("".join(a.ch for a in actions if a.kind == "key"), "Hithere")
+        self.assertFalse(any(a.kind == "combo" for a in actions))
+        t = next(a for a in actions if a.ch == "t")
+        self.assertGreater(t.delay, 5)

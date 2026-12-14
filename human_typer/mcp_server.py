@@ -46,14 +46,16 @@ mcp = MCPServer(
         "in that window), then list_browser_tabs, then type_text with target='chrome_tab' and the "
         "tab_id. Text may use formatting marks (**bold**, *italic*, __underline__, ~~strike~~, "
         "{size:18}…{/size}, # headings, - bullets, 1. numbered lists), which become keyboard "
-        "shortcuts; bold, italic, underline, strike and lists also work in Google Slides, headings "
+        "shortcuts, and {pause:5} stops typing for 5 seconds at that point; bold, italic, "
+        "underline, strike and lists also work in Google Slides, headings "
         "and sizes only in Google Docs. Pass formatting=false to type marks literally. It types where "
         "the page's cursor is: use look_at_tab to see the page and click_in_tab to put the cursor in "
         "place (in Slides, double-click a text box); press_keys moves it with arrow keys "
         "('down', 'cmd+right', 'shift+left' to select…). Typing runs in the background and can take "
         "minutes: wait_for_typing waits until it's done, typing_status reports progress "
         "(include_text=true shows exactly what was typed). change_speed changes speed mid-job; "
-        "pause_typing / resume_typing / stop_typing control it, and continue_typing finishes a "
+        "pause_typing (seconds=N resumes on its own after N seconds) / resume_typing / stop_typing "
+        "control it, and continue_typing finishes a "
         "stopped text with new settings. After typing, look_at_tab to check the result. "
         "Only one text types at a time. Before typing formatted text, call formatting_guide once "
         "for the full rules and what isn't supported."
@@ -79,6 +81,7 @@ the way a person would: press the shortcut, then type. The marks themselves are 
 | - item  or  * item (at line start) | bulleted list | yes | yes |
 | 1. item  or  1) item (at line start) | numbered list | yes | yes |
 | {left} {right} {up} {down}, {left:3}, {cmd+right} | presses that arrow key (moves the cursor) | yes | yes |
+| {pause:5} | stops typing for 5 seconds at that point | yes | yes |
 
 Marks can be combined and nested: ***bold italic***, **bold {size:14}bigger{/size}**,
 - **Key point:** explanation, ## Heading with *italic*.
@@ -99,6 +102,8 @@ Marks can be combined and nested: ***bold italic***, **bold {size:14}bigger{/siz
   {shift+left} (select). Formatting is tracked as if the cursor never moved, and
   continue_typing can't resume correctly across a move: prefer press_keys between
   separate type_text calls; arrow marks are mainly for the app.
+- {pause:N} stops typing for N seconds at that spot (decimals work: {pause:1.5}); it types
+  nothing. Use it for a natural break mid-text instead of separate type_text calls.
 - Sizes snap to Docs' size steps: 8 9 10 11 12 14 18 24 30 36 48 60 72 96.
 - Headings: Return after a heading line goes back to Normal text automatically.
 - The cursor must start in plain Normal text (11 pt, no bold/italic/list turned on).
@@ -597,11 +602,14 @@ def press_keys(keys: list[str], tab_id: str | None = None) -> str:
 
 
 @mcp.tool()
-def pause_typing() -> dict:
-    """Pauses the current typing job."""
+def pause_typing(seconds: float = 0) -> dict:
+    """Pauses the current typing job. With seconds > 0 it resumes on its own after that long;
+    otherwise it stays paused until resume_typing."""
     if not _busy():
         raise ToolError("Nothing is typing.")
-    _job.runner.paused.set()
+    if seconds < 0:
+        raise ToolError("seconds can't be negative.")
+    _job.runner.pause(seconds)
     return _job.report()
 
 

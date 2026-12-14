@@ -55,6 +55,7 @@ keyboard shortcuts while it types, pressing a shortcut and then typing like a pe
 | `- item` | Bulleted list | ⌘⇧8 |
 | `1. item` | Numbered list | ⌘⇧7 |
 | `{left}` `{right}` `{up}` `{down}` | Moves the cursor | the arrow key |
+| `{pause:5}` | Stops typing for 5 seconds there (decimals work: `{pause:1.5}`) | — |
 
 - The toolbar above the text box (B, I, U, S, Size, Paragraph) adds marks around the selection.
 - **Paste formatted** turns rich text copied from Google Docs, Word or a web page into marks.
@@ -174,7 +175,7 @@ The connector is an [MCP](https://modelcontextprotocol.io) server in
 | `typing_status` | Shows progress: how much is typed, typos made, time left. With `include_text`, it also shows exactly what was typed. |
 | `wait_for_typing` | Waits until typing finishes, then reports. You also get a Mac notification when it's done. |
 | `change_speed` | Changes the speed while typing, without stopping. |
-| `pause_typing` / `resume_typing` / `stop_typing` | Controls the text being typed. |
+| `pause_typing` / `resume_typing` / `stop_typing` | Controls the text being typed. `pause_typing(seconds=N)` resumes on its own after N seconds. A `{pause:N}` mark in the text pauses at that spot. |
 | `continue_typing` | Finishes a stopped text with new settings. It deletes any half-fixed typo first. |
 | `look_at_tab` | Takes a screenshot of the page, so the AI can check for typos and see where the text went. |
 | `click_in_tab` | Clicks on the page, for example double-clicking a Google Slides text box to type in it. |

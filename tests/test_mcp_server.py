@@ -102,6 +102,13 @@ class ConnectorTest(unittest.TestCase):
         self.assertEqual(st["state"], "finished")
         self.assertEqual(st["status"], "Stopped")
 
+    def test_timed_pause_resumes_itself(self):
+        mcp_server.type_text("slow " * 50, preset="Hunt & peck (25 wpm)")
+        self.assertEqual(mcp_server.pause_typing(seconds=0.3)["state"], "paused")
+        time.sleep(0.6)
+        self.assertEqual(mcp_server.typing_status()["state"], "typing")
+        mcp_server.stop_typing()
+
     def test_change_speed_mid_job(self):
         mcp_server.type_text("slow " * 40, preset="Hunt & peck (25 wpm)", thinking=0)
         st = mcp_server.change_speed(200)
